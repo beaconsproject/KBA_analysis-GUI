@@ -202,15 +202,14 @@ viewServer <- function(input, output, session, rv){
     selected_polygon <- poly_sf_4326 %>%
       filter(network == input$KBA_net) 
     
-    selected_up <- rv$upstream_reactive() %>%
-      filter(network == input$KBA_net) %>%
-      st_transform(4326)  
-    
+    # Upstream of the selected polygon (none if no upstream layer or no upstream for this polygon)
     up <- rv$upstream_reactive()
+    selected_up <- if (!is.null(up)) up %>% filter(network == input$KBA_net) %>% st_transform(4326)
+    has_up <- !is.null(selected_up) && nrow(selected_up) > 0
 
-    # Remove these groups from overlayGroups()
-    rv$overlayGroups(setdiff(rv$overlayGroups(), rv$reactive_labelVIEW()))
-    legend <- c(rv$overlayGroups(), input$KBA_net, "Upstream")
+    # Remove these groups from overlayGroups() ("Upstream" is added to the layer control only when drawn)
+    rv$overlayGroups(setdiff(rv$overlayGroups(), c(rv$reactive_labelVIEW(), "Upstream")))
+    legend <- c(rv$overlayGroups(), input$KBA_net)
     rv$overlayGroups(legend)
     rv$legendcrit(c("CMI", "GPP", "LED", "LCC", rv$criteria5name()))
     
@@ -228,15 +227,14 @@ viewServer <- function(input, output, session, rv){
       clearGroup("Upstream") %>%
       addPolygons(data = selected_polygon, fillColor = 'purple', color = "#000000", weight = 1, group = input$KBA_net)
 
-    if (!is.null(up)) {
-      selected_up <- up %>% filter(network == input$KBA_net) %>% st_transform(4326)
+    if (has_up) {
       map <- map %>% addPolygons(data = selected_up, color = "blue", fillColor = "blue",
                               fillOpacity = 0.2, weight = 2, group = "Upstream")
     }
 
     map %>% addLayersControl(position = "topright",
                              baseGroups = c("Esri.WorldTopoMap", "Esri.WorldImagery", "Blank Background"),
-                             overlayGroups = c(rv$overlayGroups(), "Potential KBAs/PAs/network", rv$legendcrit()),
+                             overlayGroups = unique(c(rv$overlayGroups(), "Potential KBAs/PAs/network", if (has_up) "Upstream", rv$legendcrit())),
                              options = layersControlOptions(collapsed = TRUE))
     
     rv$reactive_labelVIEW(input$KBA_net)

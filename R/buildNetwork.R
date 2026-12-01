@@ -294,7 +294,7 @@ buildNetServer <- function(input, output, session, rv){
           
           #Return a tibble
           tibble(network = networks_sf$network[i],
-                 area_km2 = round(as.numeric(area_km2,2)),
+                 area_km2 = round(as.numeric(area_km2),2),
                  AWI = round((AWI/as.numeric(area_km2)),4))
         })
         
@@ -545,10 +545,12 @@ buildNetServer <- function(input, output, session, rv){
       filter(network == input$network) %>%
       st_transform(4326)  # Make sure it's in the correct coordinate system for Leaflet
     
-    selected_up <- rv$upstream_network_reactive() %>%
-      filter(network == input$network) %>%
-      st_transform(4326)  # Make sure it's in the correct coordinate system for Leaflet
-    
+    # Upstream of the selected network (none if no upstream layer or no upstream for this network)
+    up <- rv$upstream_network_reactive()
+    selected_up <- if (!is.null(up)) up %>% filter(network == input$network) %>% st_transform(4326)
+    has_up <- !is.null(selected_up) && nrow(selected_up) > 0
+    rv$overlayGroups(setdiff(rv$overlayGroups(), "Upstream"))  # added to the layer control only when drawn
+
     #Dynamic label
     if(is.null(rv$reactive_labelNET())){
       rv$reactive_labelNET(input$network)
@@ -556,19 +558,22 @@ buildNetServer <- function(input, output, session, rv){
     labelNET <- rv$reactive_labelNET()
     
     # Highlight the selected KBA on the map
-    leafletProxy("map") %>%
-      #clearGroup('Potential KBAs') %>%
+    map <- leafletProxy("map") %>%
       clearGroup(labelNET) %>%
       clearGroup("Upstream") %>%  # Clear previous highlight
       addPolygons(data = selected_net, color = "black",  fillColor = "#989898", fillOpacity = 0.9, weight = 3, layerId = ~network,  # Ensure each polygon has a unique ID
-                  group = input$network) %>%
-      addPolygons(data = selected_up, color = "blue",  fillColor = "blue", fillOpacity = 0.2, weight = 2, group = "Upstream") %>%
-      addLayersControl(
-        position = "topright",
-        baseGroups=c("Esri.WorldTopoMap", "Esri.WorldImagery", "Blank Background"),
-        overlayGroups = c(rv$overlayGroups(), input$network, "Upstream", rv$legendcrit()),
-        options = layersControlOptions(collapsed = TRUE)
-      )
+                  group = input$network)
+    
+    if (has_up) {
+      map <- map %>% addPolygons(data = selected_up, color = "blue", fillColor = "blue",
+                              fillOpacity = 0.2, weight = 2, group = "Upstream")
+    }
+
+    map %>% addLayersControl(position = "topright",
+                             baseGroups = c("Esri.WorldTopoMap", "Esri.WorldImagery", "Blank Background"),
+                             overlayGroups = unique(c(rv$overlayGroups(), input$network, if (has_up) "Upstream", rv$legendcrit())),
+                             options = layersControlOptions(collapsed = TRUE))
+      
     rv$reactive_labelNET(input$network)
   })
   

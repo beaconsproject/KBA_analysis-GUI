@@ -615,14 +615,15 @@ assessRepServer <- function(input, output, session, rv){
     # Filter the `sf` object to get the selected KBA based on the input value
     selected_polygon <- poly_sf_4326 %>%
       filter(network == input$KBA) #%>%
-    
-    selected_up <- rv$upstream_reactive() %>%
-      filter(network == input$KBA) %>%
-      st_transform(4326)  # Make sure it's in the correct coordinate system for Leaflet
-    
-    # Remove these groups from overlayGroups()
-    rv$overlayGroups(setdiff(rv$overlayGroups(), rv$reactive_labelKBA()))
-    legend <- c(rv$overlayGroups(), input$KBA, "Upstream")
+      
+    # Upstream of the selected polygon (none if no upstream layer or no upstream for this polygon)
+    up <- rv$upstream_reactive()
+    selected_up <- if (!is.null(up)) up %>% filter(network == input$KBA) %>% st_transform(4326)
+    has_up <- !is.null(selected_up) && nrow(selected_up) > 0
+
+    # Remove these groups from overlayGroups() ("Upstream" is added to the layer control only when drawn)
+    rv$overlayGroups(setdiff(rv$overlayGroups(), c(rv$reactive_labelKBA(), "Upstream")))
+    legend <- c(rv$overlayGroups(), input$KBA)
     rv$overlayGroups(legend)
     
     #Delete previous dynamic label
@@ -631,18 +632,23 @@ assessRepServer <- function(input, output, session, rv){
     
     
     # Highlight the selected KBA on the map
-    leafletProxy("map") %>%
+    map <- leafletProxy("map") %>%
       clearGroup(input$KBA) %>%
       clearGroup(labelKBA) %>%
       clearGroup(labelNET) %>%
       clearGroup("Upstream") %>%  # Clear previous highlight
-      addPolygons(data = selected_polygon, fillColor='purple', color= "#000000", weight = 2, group = input$KBA) %>%
-      addPolygons(data = selected_up, color = "blue",  fillColor = "blue", fillOpacity = 0.2, weight = 2, group = "Upstream") %>%
-      addLayersControl(position = "topright",
-                       baseGroups=c("Esri.WorldTopoMap", "Esri.WorldImagery" , "Blank Background"),
-                       overlayGroups = c(rv$overlayGroups(), input$KBA, rv$legendcrit()), 
-                       options = layersControlOptions(collapsed = TRUE)
-      )
+      addPolygons(data = selected_polygon, fillColor='purple', color= "#000000", weight = 2, group = input$KBA)
+    
+    if (has_up) {
+      map <- map %>% addPolygons(data = selected_up, color = "blue", fillColor = "blue",
+                              fillOpacity = 0.2, weight = 2, group = "Upstream")
+    }
+
+    map %>% addLayersControl(position = "topright",
+                             baseGroups = c("Esri.WorldTopoMap", "Esri.WorldImagery", "Blank Background"),
+                             overlayGroups = unique(c(rv$overlayGroups(), input$KBA, if (has_up) "Upstream", rv$legendcrit())),
+                             options = layersControlOptions(collapsed = TRUE))
+    
     
     rv$reactive_labelKBA(input$KBA)
     
