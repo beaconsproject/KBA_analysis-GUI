@@ -123,9 +123,7 @@ server = function(input, output, session) {
                          options = layersControlOptions(collapsed = FALSE))
     })
   })
-  
-  myMap <- leafletProxy("map", session)
-  
+   
   #Control on tab
   modalServer(input, output, session, reactiveValsList)
   

@@ -730,7 +730,6 @@ setParamsServer <- function(input, output, session, rv){
         pas <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas")
         rv$layers_rv$pas_sf <- pas
         pas_up <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas_upstream")
-        rv$pas_upstream_reactive(pas_up)
         switch_dci <- FALSE
       }
     }
@@ -798,7 +797,6 @@ setParamsServer <- function(input, output, session, rv){
         
         # Export  and update reactive value 
         st_write(pas_up, dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas_upstream", driver = "GPKG", append = FALSE)
-        rv$pas_upstream_reactive(pas_up)
         
         pas_up_att <- pas_up %>% st_drop_geometry()
         pas <- pas %>%

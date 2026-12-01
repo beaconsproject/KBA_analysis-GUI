@@ -438,7 +438,6 @@ assessRepServer <- function(input, output, session, rv){
         
         rv$kba_sf_reactive(kba_sf)
         kba_up <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "upstream_KBAs")
-        rv$kba_upstream_reactive(kba_up)
       }
       updated_grp <- c(rv$overlayGroups(), "Potential KBAs")
       rv$overlayGroup(updated_grp)
@@ -569,7 +568,8 @@ assessRepServer <- function(input, output, session, rv){
       )
     }
     if(input$assessKBAs == "Both KBAs and PAs"){
-      
+      kba_up <- kba_up %>%
+        dplyr::select(network)
       pas_up <- pas_up %>%
         dplyr::select(network)
       kbapas_up <- rbind(kba_up, pas_up)

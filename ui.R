@@ -139,10 +139,7 @@ ui = dashboardPage(skin="black",
                        tags$br(),
                        actionButton(inputId = "save_reduce", label = div(style = "font-size:13px;background-color:gey;color: black",HTML("Save reduced KBAs in GPKG")), class = "btn-warning", style="width:250px")
                      ),
-                     conditionalPanel(
-                       condition="input.tabs=='tabPAs'",
-                       uiOutput("dciPAs")
-                     ),
+                     
                      conditionalPanel(
                        condition="input.tabs=='tabKBA'",
                        selectInput("KBAlayer", "Select potential KBAs layer", choices = "No KBA generated", multiple = FALSE),
@@ -483,7 +480,7 @@ ui = dashboardPage(skin="black",
                                  conditionalPanel(
                                    #condition = "input.tabs == 'tabKBA'",  # Updated condition
                                    condition = "input.tabs == 'tabKBA' && input.mapBox === 'Mapview'", 
-                                   tabBox(id = "metricsBox", width = 2,
+                                   tabBox(id = "metricsKBA", width = 2,
                                           tabsetPanel(id = "tabset1",
                                                       tabPanel(HTML("<h4>Number of potential KBAs and protected areas</h4>"), 
                                                                tableOutput("outkbafreq"),

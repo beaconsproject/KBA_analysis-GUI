@@ -120,20 +120,7 @@ buildKBAServer <- function(input, output, session, rv){
         return()
       }
       req(seed_catch)
-      #seed_catch <- catchments %>%
-      #  filter(.data[[input$intactColname]] >= as.numeric(input$seedintact), STRAHLER == as.numeric(input$set_strahler))
-
-      # Stop if no catchment meets the seed criteria
-      #if(nrow(seed_catch) == 0){
-      #  showModal(modalDialog(
-      #    title = "No seed catchment found",
-       #   "No catchment meets the seed criteria. Please lower the minimum seed intactness or change the Strahler order.",
-       #   easyClose = TRUE,
-       #   footer = modalButton("OK")
-       # ))
-       # return()
-      #}
-
+    
       seed <- tryCatch(
         seeds(catchments_sf = seed_catch, areatarget_value = as.numeric(input$set_areatarget)),
         error = function(err) {
@@ -281,10 +268,7 @@ buildKBAServer <- function(input, output, session, rv){
       st_buffer(dist = -20)
     
     rv$kba_sf_reactive(poly_sf)  # Store the poly_sf in reactiveVal
-    
-    # Append the first layer to the GeoPackage
-    st_write(poly_sf, dsn = file.path(out_dir, "output/KBA_analysis.gpkg"), layer = "KBAs_builder", driver = "GPKG", append = FALSE)
-    
+     
     # Close the modal once processing is done
     removeModal()
     
