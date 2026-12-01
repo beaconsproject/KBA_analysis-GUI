@@ -201,133 +201,91 @@ setParamsServer <- function(input, output, session, rv){
         rv$nghbrs_reactive(read.csv(file.path(rv$outdir(), "Builder_input/nghbrs.csv")))
       }
       
-      # Load spatial object
+      # Load spatial objects ----
+      # Input layers come from data/layer_paths.csv (project created from a CSV) or from the
+      # copies in data/ (project created from individual uploads).
       manifest_file <- file.path(rv$outdir(), "data/layer_paths.csv")
-      if(file.exists(manifest_file)){
-        rv$layer_paths(read.csv(manifest_file))
-        paths <- rv$layer_paths()
-        rv$layers_rv$catchments <- st_read(paths$Path[paths$Layer == "catchments"])
+      data_dir <- file.path(rv$outdir(), "data")
+      out_dir  <- file.path(rv$outdir(), "output")
+      known_layers <- c("CMI", "LED", "GPP", "LCC", "catchments", "stream", "planning region", "protected areas", "reference area")
 
-        rv$layers_rv$streams <- st_read(paths$Path[paths$Layer == "stream"]) 
-        rv$layers_rv_4326$streams <- rv$layers_rv$streams %>% st_transform(4326)
-        
-        rv$layers_rv$planreg <- st_read(paths$Path[paths$Layer == "planning region"])
-        rv$layers_rv_4326$planreg <- rv$layers_rv$planreg %>% st_transform(4326)
-        
-        if ("protected areas" %in% paths$Layer &&
-            file.exists(paths$Path[paths$Layer == "protected areas"])) {
-          
-          rv$layers_rv$pas_sf <-st_read(paths$Path[paths$Layer == "protected areas"])
-          rv$layers_rv_4326$pas_sf <- sf::st_transform(rv$layers_rv$pas_sf, 4326)
-        }
-        
-        if ("reference area" %in% paths$Layer &&
-            file.exists(paths$Path[paths$Layer == "reference area"])){
-          rv$refarea_reactive(st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "reference area"))
-        } 
-        
-        # Load raster
-        if(file.exists(file.path(rv$outdir(), "output/kba_lcc.tif"))){
-          rv$layers_rv$lcc <- terra::rast(file.path(rv$outdir(), "output/kba_lcc.tif"))
-          rv$layers_rv_4326$lcc <- terra::rast(file.path(rv$outdir(), "output/kba_lcc_4326.tif"))
-        } else{
-          rv$layers_rv$lcc <- terra::rast(paths$Path[paths$Layer == "LCC"])
-        }
-        if(file.exists(file.path(rv$outdir(), "output/kba_led.tif"))){
-          rv$layers_rv$led <- terra::rast(file.path(rv$outdir(), "output/kba_led.tif"))
-          rv$layers_rv_4326$led <- terra::rast(file.path(rv$outdir(), "output/kba_led_4326.tif"))
-        } else{
-          rv$layers_rv$led <- terra::rast(paths$Path[paths$Layer == "LED"])
-        } 
-        if(file.exists(file.path(rv$outdir(), "output/kba_gpp.tif"))){
-          rv$layers_rv$gpp <- terra::rast(file.path(rv$outdir(), "output/kba_gpp.tif"))
-          rv$layers_rv_4326$gpp <- terra::rast(file.path(rv$outdir(), "output/kba_gpp_4326.tif"))
-        } else{
-          rv$layers_rv$gpp <- terra::rast(paths$Path[paths$Layer == "GPP"])
-        } 
-        if(file.exists(file.path(rv$outdir(), "output/kba_cmi.tif"))){
-          rv$layers_rv$cmi <- terra::rast(file.path(rv$outdir(), "output/kba_cmi.tif"))
-          rv$layers_rv_4326$cmi <- terra::rast(file.path(rv$outdir(), "output/kba_cmi_4326.tif"))
-        } else{
-          rv$layers_rv$cmi <- terra::rast(paths$Path[paths$Layer == "CMI"])
-        }
-        
-        #criteria 5
-        req_layers <- c("CMI", "LED", "GPP", "LCC", "catchments", "stream", "planning region", "protected areas", "reference area")
-        unexpected_layers <- paths$Layer[!paths$Layer %in% req_layers]
-        if (length(unexpected_layers)>0) {
-          if(length(unexpected_layers)==1){
-            rv$criteria5name(unexpected_layers)
-            if (file.exists(file.path(rv$outdir(), "output", paste0(unexpected_layers, ".tif")))) {
-              rv$layers_rv$criteria5 <- terra::rast(file.path(rv$outdir(), "output", paste0(unexpected_layers, ".tif")))
-              rv$layers_rv_4326$criteria5 <- terra::rast(file.path(rv$outdir(), "output", paste0(unexpected_layers, "_4326.tif")))
-            } else{
-              orig_path <- paths$Path[paths$Layer == unexpected_layers]
-              rv$layers_rv$criteria5 <- terra::rast(orig_path)
-            }
-          }
-        }
-      }else{
-        rv$layers_rv$catchments <- st_read(file.path(rv$outdir(), "data/catchments.shp"))
+      if (file.exists(manifest_file)) {
+        paths <- read.csv(manifest_file)
+        rv$layer_paths(paths)
+        src <- function(layer) { x <- paths$Path[paths$Layer == layer]; if (length(x)) x[1] else NA_character_ }
+        crit5_name <- setdiff(paths$Layer, known_layers)
+        src_file <- c("catchments" = src("catchments"), "stream" = src("stream"), "planning region" = src("planning region"),
+                      "LCC" = src("LCC"), "LED" = src("LED"), "GPP" = src("GPP"), "CMI" = src("CMI"),
+                      "protected areas" = src("protected areas"))
+        if (length(crit5_name) == 1) src_file[crit5_name] <- src(crit5_name)
+        where <- "at the path saved in data/layer_paths.csv"
+      } else {
+        lf <- tools::file_path_sans_ext(list.files(data_dir, pattern = "\\.(shp|tif)$", ignore.case = TRUE))
+        crit5_name <- setdiff(lf, known_layers)
+        src_file <- c("catchments" = file.path(data_dir, "catchments.shp"), "stream" = file.path(data_dir, "stream.shp"),
+                      "planning region" = file.path(data_dir, "planning region.shp"),
+                      "LCC" = file.path(data_dir, "LCC.tif"), "LED" = file.path(data_dir, "LED.tif"),
+                      "GPP" = file.path(data_dir, "GPP.tif"), "CMI" = file.path(data_dir, "CMI.tif"),
+                      "protected areas" = file.path(data_dir, "protected areas.shp"))
+        if (length(crit5_name) == 1) src_file[crit5_name] <- file.path(data_dir, paste0(crit5_name, ".tif"))
+        where <- "in the project's data folder"
+      }
+      if (length(crit5_name) != 1) crit5_name <- NULL   # only one custom criterion is supported
 
-        rv$layers_rv$streams <- st_read(file.path(rv$outdir(), "data/stream.shp")) 
-        rv$layers_rv_4326$streams <- rv$layers_rv$streams %>% st_transform(4326)
-        
-        rv$layers_rv$planreg <- st_read(file.path(rv$outdir(), "data/planning region.shp"))
-        rv$layers_rv_4326$planreg <- rv$layers_rv$planreg %>% st_transform(4326)
-        
-        if (file.exists(file.path(rv$outdir(), "data/protected areas"))) {
-          
-          rv$layers_rv$pas_sf <-st_read(file.path(rv$outdir(), "data/protected areas.shp"))
-          rv$layers_rv_4326$pas_sf <- sf::st_transform(rv$layers_rv$pas_sf, 4326)
-        }
-        
-        if (file.exists(file.path(rv$outdir(), "data/reference area"))){
-          rv$refarea_reactive(st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "reference area"))
-        } 
-        
-        # Load raster
-        if(file.exists(file.path(rv$outdir(), "output/kba_lcc.tif"))){
-          rv$layers_rv$lcc <- terra::rast(file.path(rv$outdir(), "output/kba_lcc.tif"))
-          rv$layers_rv_4326$lcc <- terra::rast(file.path(rv$outdir(), "output/kba_lcc_4326.tif"))
-        } else{
-          rv$layers_rv$lcc <- terra::rast(file.path(rv$outdir(), "data/LCC.tif"))
-        }
-        if(file.exists(file.path(rv$outdir(), "output/kba_led.tif"))){
-          rv$layers_rv$led <- terra::rast(file.path(rv$outdir(), "output/kba_led.tif"))
-          rv$layers_rv_4326$led <- terra::rast(file.path(rv$outdir(), "output/kba_led_4326.tif"))
-        } else{
-          rv$layers_rv$led <- terra::rast(file.path(rv$outdir(), "data/LED.tif"))
-        } 
-        if(file.exists(file.path(rv$outdir(), "output/kba_gpp.tif"))){
-          rv$layers_rv$gpp <- terra::rast(file.path(rv$outdir(), "output/kba_gpp.tif"))
-          rv$layers_rv_4326$gpp <- terra::rast(file.path(rv$outdir(), "output/kba_gpp_4326.tif"))
-        } else{
-          rv$layers_rv$gpp <- terra::rast(file.path(rv$outdir(), "data/GPP.tif"))
-        } 
-        if(file.exists(file.path(rv$outdir(), "output/kba_cmi.tif"))){
-          rv$layers_rv$cmi <- terra::rast(file.path(rv$outdir(), "output/kba_cmi.tif"))
-          rv$layers_rv_4326$cmi <- terra::rast(file.path(rv$outdir(), "output/kba_cmi_4326.tif"))
-        } else{
-          rv$layers_rv$cmi <- terra::rast(file.path(rv$outdir(), "data/CMI.tif"))
-        }
-        
-        #criteria 5
-        req_layers <- c("CMI", "LED", "GPP", "LCC", "catchments", "stream", "planning region", "protected areas", "reference area")
-        lf <- list.files(file.path(rv$outdir(), "data"), pattern = "\\.(shp|tif)$", ignore.case = TRUE)
-        lf_no_ext <- tools::file_path_sans_ext(lf)
-        unexpected_layers <- lf_no_ext[!lf_no_ext %in% req_layers]
-        if (length(unexpected_layers)>0) {
-          if(length(unexpected_layers)==1){
-            rv$criteria5name(unexpected_layers)
-            if (file.exists(file.path(rv$outdir(), "output", paste0(unexpected_layers, ".tif")))) {
-              rv$layers_rv$criteria5 <- terra::rast(file.path(rv$outdir(), "output", paste0(unexpected_layers, ".tif")))
-              rv$layers_rv_4326$criteria5 <- terra::rast(file.path(rv$outdir(), "output", paste0(unexpected_layers, "_4326.tif")))
-            } else{
-              orig_path <- file.path(rv$outdir(), "data", paste0(unexpected_layers, ".tif"))
-              rv$layers_rv$criteria5 <- terra::rast(orig_path)
-            }
-          }
+      # Rasters: use the clipped copy in output/ when both files exist, otherwise the source
+      raster_cache <- c("LCC" = "kba_lcc", "LED" = "kba_led", "GPP" = "kba_gpp", "CMI" = "kba_cmi")
+      if (!is.null(crit5_name)) raster_cache[crit5_name] <- crit5_name
+      has_cache <- vapply(raster_cache, function(f) all(file.exists(file.path(out_dir, paste0(f, c(".tif", "_4326.tif"))))), logical(1))
+
+      # Files needed: vector layers always, source rasters only when there is no clipped copy
+      need <- src_file[c("catchments", "stream", "planning region", names(raster_cache)[!has_cache])]
+      gone <- names(need)[is.na(need) | !file.exists(need)]
+      if (length(gone) > 0) {
+        showModal(modalDialog(
+          title = "Project layers not found",
+          tags$p(paste0("These input layers can't be found ", where, ":")),
+          tags$ul(lapply(gone, function(l) tags$li(tags$b(l), ": ", ifelse(is.na(need[[l]]), "(not listed)", need[[l]])))),
+          tags$p("They were probably moved or renamed. Put them back (or correct the paths in data/layer_paths.csv), then reopen the project."),
+          easyClose = TRUE,
+          footer = modalButton("OK")
+        ))
+        return()
+      }
+
+      # Vector layers
+      rv$layers_rv$catchments <- st_read(src_file[["catchments"]], quiet = TRUE)
+
+      rv$layers_rv$streams      <- st_read(src_file[["stream"]], quiet = TRUE)
+      rv$layers_rv_4326$streams <- rv$layers_rv$streams %>% st_transform(4326)
+
+      rv$layers_rv$planreg      <- st_read(src_file[["planning region"]], quiet = TRUE)
+      rv$layers_rv_4326$planreg <- rv$layers_rv$planreg %>% st_transform(4326)
+
+      # Protected areas (optional): CSV path, or the copy in data/ (PAs uploaded after the CSV)
+      pas_file <- c(src_file[["protected areas"]], file.path(data_dir, "protected areas.shp"))
+      pas_file <- pas_file[!is.na(pas_file) & file.exists(pas_file)]
+      if (length(pas_file) > 0) {
+        rv$layers_rv$pas_sf      <- st_read(pas_file[1], quiet = TRUE)
+        rv$layers_rv_4326$pas_sf <- sf::st_transform(rv$layers_rv$pas_sf, 4326)
+      }
+
+      # Reference area (optional): always saved in the project GeoPackage
+      if ("reference area" %in% layers) {
+        rv$refarea_reactive(st_read(gpkg_path(rv$outdir()), layer = "reference area", quiet = TRUE))
+      }
+
+      # Rasters (and the custom criterion)
+      rv_name <- c("LCC" = "lcc", "LED" = "led", "GPP" = "gpp", "CMI" = "cmi")
+      if (!is.null(crit5_name)) {
+        rv_name[crit5_name] <- "criteria5"
+        rv$criteria5name(crit5_name)
+      }
+      for (r in names(rv_name)) {
+        if (has_cache[[r]]) {
+          rv$layers_rv[[rv_name[[r]]]]      <- terra::rast(file.path(out_dir, paste0(raster_cache[[r]], ".tif")))
+          rv$layers_rv_4326[[rv_name[[r]]]] <- terra::rast(file.path(out_dir, paste0(raster_cache[[r]], "_4326.tif")))
+        } else {
+          rv$layers_rv[[rv_name[[r]]]] <- terra::rast(src_file[[r]])
         }
       }
     }
@@ -521,9 +479,9 @@ setParamsServer <- function(input, output, session, rv){
       }
 
       # read_*_from_upload show their own pop-up and return NULL if a layer can't be read
-      catchments <- read_shp_from_upload(input$upload_catch);   req(catchments)
-      streams    <- read_shp_from_upload(input$upload_stream);  req(streams)
-      planreg    <- read_shp_from_upload(input$upload_planreg); req(planreg)
+      catchments <- read_shp_from_upload(input$upload_catch, "Catchments");        req(catchments)
+      streams    <- read_shp_from_upload(input$upload_stream, "Streams");          req(streams)
+      planreg    <- read_shp_from_upload(input$upload_planreg, "Planning region"); req(planreg)
 
       lcc <- read_tif_from_upload(input$upload_lcc); req(lcc)
       led <- read_tif_from_upload(input$upload_led); req(led)
@@ -622,7 +580,7 @@ setParamsServer <- function(input, output, session, rv){
 
   # Protected areas (optional, uploaded after the main layers): checked against the loaded layers
   observeEvent(input$upload_pas, {
-    pas_sf <- read_shp_from_upload(input$upload_pas)
+    pas_sf <- read_shp_from_upload(input$upload_pas, "Protected areas")
     check_new_layer("Protected areas", pas_sf)
     n <- nrow(pas_sf)
     if (!"PA_ID" %in% colnames(pas_sf)) {

@@ -35,7 +35,7 @@ assessRepServer <- function(input, output, session, rv){
   
    
   observeEvent(input$upload_refarea, {
-    refarea <- read_shp_from_upload(input$upload_refarea)
+    refarea <- read_shp_from_upload(input$upload_refarea, "Reference area")
     req(refarea)
     # Same projection as the other layers? Otherwise the pop-up lists them and the layer is not stored.
     layers <- input_layers(rv)
