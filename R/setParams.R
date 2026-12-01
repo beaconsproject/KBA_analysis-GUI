@@ -794,6 +794,11 @@ setParamsServer <- function(input, output, session, rv){
     reset_criteria(rv)
   }, ignoreInit = TRUE)
 
+  # Criteria shown in the layer control: the 4 standard ones + the custom criterion (if any)
+  observe({
+    rv$legendcrit(c("CMI", "LED", "GPP", "LCC", rv$criteria5name()))
+  })
+
   observeEvent(rv$refarea_reactive(), {
     req(rv$refarea_reactive())
 

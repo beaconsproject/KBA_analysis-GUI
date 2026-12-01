@@ -210,7 +210,6 @@ viewServer <- function(input, output, session, rv){
     rv$overlayGroups(setdiff(rv$overlayGroups(), c(rv$reactive_labelVIEW(), "Upstream")))
     legend <- c(rv$overlayGroups(), input$KBA_net)
     rv$overlayGroups(legend)
-    rv$legendcrit(c("CMI", "GPP", "LED", "LCC", rv$criteria5name()))
     
     #Delete previous dynamic label
     labelKBA <- rv$reactive_labelKBA()
@@ -270,8 +269,6 @@ viewServer <- function(input, output, session, rv){
     
     if(!is.null(rv$layers_rv$criteria5)){
       x$Values[x$Variables == rv$criteria5name()] <- round(selected_polygon[[rv$criteria5name()]], 3)
-      updated_grp <- c(rv$legendcrit(), rv$criteria5name())
-      rv$legendcrit(updated_grp)
     }
     
     formatted_x <- x %>%

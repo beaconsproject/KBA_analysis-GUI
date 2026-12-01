@@ -248,11 +248,6 @@ assessRepServer <- function(input, output, session, rv){
       footer = NULL
     ))
     
-    if (!is.null(rv$layers_rv$criteria5)) {
-      updated_grp <- c(rv$legendcrit(), rv$criteria5name())
-      rv$legendcrit(updated_grp)
-    }
-    
     extent <- st_union(rv$refarea_reactive(), rv$layers_rv$planreg) %>%     
       st_as_sf() %>%
       st_make_valid()                
