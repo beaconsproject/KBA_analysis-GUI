@@ -88,14 +88,6 @@ buildNetServer <- function(input, output, session, rv){
       output$outnetfreq <- renderTable({
         rv$outfreqnet()
       })
-      
-      output$slideNETcrit5 <- renderUI({
-        # Check if criteria5() is NULL
-        if (!is.null(rv$layers_rv$criteria5)) {
-          # If criteria5 is NULL, render the sliderInput with disabled = TRUE
-          div(style = "margin-top: -30px;", sliderInput("slideNETcrit5", label = paste0(rv$criteria5name(), ":"), min = 0, max = 1, value = 0.2, step = 0.001, ticks = FALSE))
-        }
-      })
     }
   })
   
@@ -488,6 +480,14 @@ buildNetServer <- function(input, output, session, rv){
       max = max_value
     )
   })
+
+  # Slider for the custom criterion (only when one was uploaded)
+  output$slideNETcrit5 <- renderUI({
+    req(rv$layers_rv$criteria5, rv$criteria5name())
+    div(style = "margin-top: -30px;",
+        sliderInput("slideNETcrit5", label = paste0(rv$criteria5name(), ":"),
+                    min = 0, max = 1, value = 0.2, step = 0.001, ticks = FALSE))
+  })
   
   ################################################################################################
   # Filter Network
@@ -497,8 +497,9 @@ buildNetServer <- function(input, output, session, rv){
     req(rv$network_reactive())
     
     network_sf <- rv$network_reactive()
-    # criteria5
-    if(!is.null(rv$layers_rv$criteria5)){
+    # criteria5: only if the layer has its column (it may have been built before it was uploaded)
+    use_crit5 <- !is.null(rv$layers_rv$criteria5) && isTruthy(input$slideNETcrit5) && rv$criteria5name() %in% names(network_sf)
+    if(use_crit5){
       network_sf_rep <- filter(network_sf, lcc <= input$slideNETLCC & gpp <= input$slideNETGPP & cmi <= input$slideNETCMI & led <= input$slideNETLED & !!sym(rv$criteria5name()) <=input$slideNETcrit5 & up_km2 <= input$slideNETUP)
     }else{
       network_sf_rep <- filter(network_sf, lcc <= input$slideNETLCC & gpp <= input$slideNETGPP & cmi <= input$slideNETCMI & led <= input$slideNETLED &  up_km2 <= input$slideNETUP)

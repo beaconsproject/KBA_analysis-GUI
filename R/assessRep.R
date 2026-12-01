@@ -147,15 +147,7 @@ assessRepServer <- function(input, output, session, rv){
       output$outkbafreq <- renderTable({
         rv$outfreqkba()
       })
-      
-      output$slidercrit5 <- renderUI({
-        # Check if criteria5() is NULL
-        if (!is.null(rv$layers_rv$criteria5)) {
-          # If criteria5 is NULL, render the sliderInput with disabled = TRUE
-          div(style = "margin-top: -30px;", sliderInput("slidecrit5", label = paste0(rv$criteria5name(), ":"), min = 0, max = 1, value = 0.2, step = 0.001, ticks = FALSE))
-        }
-      })
-      
+            
       legend <- c(rv$overlayGroups(), rv$kba_init_label())
       rv$overlayGroups(legend)
       
@@ -604,6 +596,14 @@ assessRepServer <- function(input, output, session, rv){
     # Close the modal once processing is done
     removeModal()
   })
+
+  # Slider for the custom criterion (only when one was uploaded)
+  output$slidercrit5 <- renderUI({
+    req(rv$layers_rv$criteria5, rv$criteria5name())
+    div(style = "margin-top: -30px;",
+        sliderInput("slidecrit5", label = paste0(rv$criteria5name(), ":"),
+                    min = 0, max = 1, value = 0.2, step = 0.001, ticks = FALSE))
+  })
   
   #######################################
   ### Render map, tables and plot based on select KBA/PA
@@ -727,7 +727,9 @@ assessRepServer <- function(input, output, session, rv){
     req(rv$poly_reactive())
     
     filetred_sf <- rv$poly_reactive()
-    if(!is.null(rv$layers_rv$criteria5)){
+    # Filter on the custom criterion only if the layer has its column (it may have been analysed before it was uploaded)
+    use_crit5 <- !is.null(rv$layers_rv$criteria5) && isTruthy(input$slidecrit5) && rv$criteria5name() %in% names(filetred_sf)
+    if(use_crit5){
       filtered_sf_rep <- filter(filetred_sf, lcc <= input$slideLCC & gpp <= input$slideGPP & cmi <= input$slideCMI & led <= input$slideLED & !!sym(rv$criteria5name()) <= input$slidecrit5 & up_km2 <= input$slideUP)
     }else{
       filtered_sf_rep <- filter(filetred_sf, lcc <= input$slideLCC & gpp <= input$slideGPP & cmi <= input$slideCMI & led <= input$slideLED & up_km2 <= input$slideUP)
@@ -880,7 +882,7 @@ assessRepServer <- function(input, output, session, rv){
                       "_lcc", as.character(input$slideLCC))
     
     if(!is.null(rv$layers_rv$criteria5)){
-      outName <- paste0(outName, "_", rv$criteria5name(), as.character(input$slideNETcrit5))
+      outName <- paste0(outName, "_", rv$criteria5name(), as.character(input$slidecrit5))
       subfolders <- c("cmi", "lcc", "gpp", "led", rv$criteria5name())
     }else{
       subfolders <- c("cmi", "lcc", "gpp", "led")

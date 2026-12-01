@@ -327,7 +327,9 @@ viewServer <- function(input, output, session, rv){
     req(input$KBA_net)
     
     filetred_sf <- rv$kba_sf_reactive()
-    if(!is.null(rv$layers_rv$criteria5)){
+    # Filter on the custom criterion only if the layer has its column (it may have been analysed before it was uploaded)
+    use_crit5 <- !is.null(rv$layers_rv$criteria5) && isTruthy(input$slidecrit5_view) && rv$criteria5name() %in% names(filetred_sf)
+    if(use_crit5){
       filtered_sf_rep <- filter(filetred_sf, lcc <= input$slideLCC_view & gpp <= input$slideGPP_view & cmi <= input$slideCMI_view & led <= input$slideLED_view & !!sym(rv$criteria5name()) <= input$slidecrit5_view & up_km2 <= input$slideUP_view)
     }else{
       filtered_sf_rep <- filter(filetred_sf, lcc <= input$slideLCC_view & gpp <= input$slideGPP_view & cmi <= input$slideCMI_view & led <= input$slideLED_view & up_km2 <= input$slideUP_view)
