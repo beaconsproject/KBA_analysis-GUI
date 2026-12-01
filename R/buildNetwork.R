@@ -676,7 +676,8 @@ buildNetServer <- function(input, output, session, rv){
     outName <- paste0("net", prefix, "_n",input$set_net,"_up", as.character(input$slideNETUP), "_cmi", as.character(input$slideNETCMI),"_gpp", as.character(input$slideNETGPP),"_led", as.character(input$slideNETLED),
                       "_lcc", as.character(input$slideNETLCC))
     
-    if(!is.null(rv$layers_rv$criteria5)){
+    # Custom criterion in the name only if it was used by the filter (layer has its column)
+    if(!is.null(rv$layers_rv$criteria5) && isTruthy(input$slideNETcrit5) && rv$criteria5name() %in% names(filtered_sf_rep)){
       outName <- paste0(outName, "_", rv$criteria5name(), as.character(input$slideNETcrit5))
       subfolders <- c("cmi", "lcc", "gpp", "led", rv$criteria5name())
     }else{

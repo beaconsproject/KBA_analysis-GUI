@@ -881,7 +881,8 @@ assessRepServer <- function(input, output, session, rv){
     outName <- paste0(prefix, "_up", as.character(input$slideUP), "_cmi", as.character(input$slideCMI),"_gpp", as.character(input$slideGPP),"_led", as.character(input$slideLED),
                       "_lcc", as.character(input$slideLCC))
     
-    if(!is.null(rv$layers_rv$criteria5)){
+    # Custom criterion in the name only if it was used by the filter (layer has its column)
+    if(!is.null(rv$layers_rv$criteria5) && isTruthy(input$slidecrit5) && rv$criteria5name() %in% names(filtered_sf_rep)){
       outName <- paste0(outName, "_", rv$criteria5name(), as.character(input$slidecrit5))
       subfolders <- c("cmi", "lcc", "gpp", "led", rv$criteria5name())
     }else{
