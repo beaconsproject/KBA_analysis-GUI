@@ -332,7 +332,10 @@ viewServer <- function(input, output, session, rv){
     }else{
       filtered_sf_rep <- filter(filetred_sf, lcc <= input$slideLCC_view & gpp <= input$slideGPP_view & cmi <= input$slideCMI_view & led <= input$slideLED_view & up_km2 <= input$slideUP_view)
     }
-    
+    # Minimum area for protected areas (PA_001, PA_002...; KBAs and networks are not affected)
+    filtered_sf_rep <- filtered_sf_rep %>%
+      filter(!grepl("^PA_", network) | area_km2 > input$slidePAs_view)
+
     rv$filtered_rep(filtered_sf_rep)
     # Nothing passed the filters: disable the download so no empty layer is written
     shinyjs::toggleState("downloadVIEW", condition = nrow(filtered_sf_rep) > 0)
