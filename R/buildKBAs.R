@@ -394,7 +394,8 @@ buildKBAServer <- function(input, output, session, rv){
     poly_sf <- poly_sf %>%
       left_join(hydroStats %>%
                   dplyr::select(network , UpstreamArea, UpstreamAWI)) %>%
-      mutate(UpstreamArea = as.integer(UpstreamArea/1000000))
+      mutate(UpstreamArea = dplyr::coalesce(as.integer(UpstreamArea/1000000), 0L),   # no upstream = 0
+             UpstreamAWI  = dplyr::coalesce(UpstreamAWI, 0))
     
     # Rename attributes in poly_sf  
     poly_sf <- poly_sf %>%
