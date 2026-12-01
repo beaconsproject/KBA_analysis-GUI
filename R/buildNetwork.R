@@ -353,19 +353,7 @@ buildNetServer <- function(input, output, session, rv){
                    network = str_replace(network, "^__|__$", ""),
                    network = if_else(network =="", "PAs", paste0(network, "__PAs")))
         }
-        
-        #rv$upstream_network_reactive(upstream_network_sf)
-        if(!is.null(upstream_network_sf)){
-          rv$upstream_network_reactive(upstream_network_sf)
-          st_write(upstream_network_sf, dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = paste0("upstream_", outName), driver = "GPKG", append = TRUE)
-        }else{
-          showModal(modalDialog(
-            title = "No upstream area found for those network. Layer KBA_upstream won't be created.",
-            easyClose = TRUE,
-            footer = modalButton("OK"))
-          )
-        }
-        
+                
         #Fix network name
         if(!is.null(agg_pa_name)){
           networks_sf <- networks_sf  %>% 
@@ -377,11 +365,28 @@ buildNetServer <- function(input, output, session, rv){
           #  mutate(network = str_replace_all(network, agg_pa_name, "PAs"))                 
         }
         
-        upstream_att <- upstream_network_sf %>%
-          st_drop_geometry()
-        
+        if(!is.null(upstream_network_sf)){
+          rv$upstream_network_reactive(upstream_network_sf)
+          st_write(upstream_network_sf, dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = paste0("upstream_", outName), driver = "GPKG", append = TRUE)
+          
+          upstream_att <- upstream_network_sf %>%
+            st_drop_geometry()
+          
+          networks_sf <- networks_sf %>%
+            left_join(upstream_att[, c("network", "up_km2", "up_AWI")], by = "network")
+
+        }else{
+          showModal(modalDialog(
+            title = "No upstream area found for those network. Layer KBA_upstream won't be created.",
+            easyClose = TRUE,
+            footer = modalButton("OK"))
+          )
+          networks_sf$up_km2 <- NA_real_
+          networks_sf$up_AWI <- NA_real_
+        }
         networks_sf <- networks_sf %>%
-          left_join(upstream_att[, c("network", "up_km2", "up_AWI")], by = "network")
+          mutate(up_km2 = dplyr::coalesce(up_km2, 0),
+                 up_AWI = dplyr::coalesce(up_AWI, 0))        
         # DCI (ON HOLD)
         #networks_sf$dci <- calc_dci(conservation_areas_sf = networks_sf, stream_sf = streams())
         
@@ -500,7 +505,9 @@ buildNetServer <- function(input, output, session, rv){
     }
     
     rv$filtered_rep(network_sf_rep)
-    
+    # Nothing passed the filters: disable the download so no empty layer is written
+    shinyjs::toggleState("downloadNET", condition = nrow(network_sf_rep) > 0)
+
     x <- rv$outfreqnet()
     x$Count[x$Variables=="Filtered networks"] <- nrow(network_sf_rep)
     rv$outfreqnet(x) 
@@ -662,7 +669,7 @@ buildNetServer <- function(input, output, session, rv){
       ))
       return()
     }
-    req(filtered_sf_rep)
+    req(nrow(filtered_sf_rep) > 0)   # never write an empty layer (button is also disabled)
     prefix <- sub("_up.*$", "", input$KBArep)
     
     outName <- paste0("net", prefix, "_n",input$set_net,"_up", as.character(input$slideNETUP), "_cmi", as.character(input$slideNETCMI),"_gpp", as.character(input$slideNETGPP),"_led", as.character(input$slideNETLED),

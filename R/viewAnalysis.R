@@ -16,9 +16,10 @@ viewServer <- function(input, output, session, rv){
         )
         return()
       }
-      if("protected_areas" %in% layers){
+      if("protected_areas" %in% layers && is.null(rv$layers_rv$pas_sf)){
         pas <- st_read(file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas")
         rv$layers_rv$pas_sf <- pas
+        rv$layers_rv_4326$pas_sf <- st_transform(pas, 4326)
       }
     }else{
       showModal(modalDialog(
@@ -96,15 +97,20 @@ viewServer <- function(input, output, session, rv){
     kba_id <- unique(kba_sf$network)
     updateSelectInput(session = getDefaultReactiveDomain(), "KBA_net", choices = kba_id, selected = kba_id[1])
     
-    if (grepl("PAs", input$repLayer, fixed = TRUE)) {
-      up_sf <- dplyr::bind_rows(st_read(file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "upstream_KBAs"),
-                                st_read(file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas_upstream")
-      )
-      rv$upstream_reactive(up_sf)
-    } else {
-      up_sf <- st_read(file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "upstream_KBAs")
-      rv$upstream_reactive(up_sf)
-    }
+    gpkg   <- gpkg_path(rv$outdir())
+    wanted <- if (grepl("PAs", input$repLayer, fixed = TRUE)) {
+      c("upstream_KBAs", "protected_areas_upstream")
+      } else {
+      "upstream_KBAs"
+      }
+      found <- intersect(wanted, gpkg_layers(rv$outdir()))   # only the ones present in the gpkg
+
+      up_sf <- if (length(found) == 0) {
+          NULL
+        } else {
+          dplyr::bind_rows(lapply(found, function(l) st_read(gpkg, layer = l, quiet = TRUE)))
+        }
+    rv$upstream_reactive(up_sf)
     
     #Prep criteria (display rasters clipped to the reference area)
     cmi_4326 <- rast(file.path(rv$outdir(), "output/kba_cmi_4326.tif"))
@@ -200,6 +206,8 @@ viewServer <- function(input, output, session, rv){
       filter(network == input$KBA_net) %>%
       st_transform(4326)  
     
+    up <- rv$upstream_reactive()
+
     # Remove these groups from overlayGroups()
     rv$overlayGroups(setdiff(rv$overlayGroups(), rv$reactive_labelVIEW()))
     legend <- c(rv$overlayGroups(), input$KBA_net, "Upstream")
@@ -212,19 +220,24 @@ viewServer <- function(input, output, session, rv){
     labelVIEW <-rv$reactive_labelVIEW()
     
     # Highlight the selected KBA on the map
-    leafletProxy("map") %>%
+    map <- leafletProxy("map") %>%
       clearGroup(input$KBA) %>%
       clearGroup(labelKBA) %>%
       clearGroup(labelNET) %>%
       clearGroup(labelVIEW) %>%
-      clearGroup("Upstream") %>%  # Clear previous highlight
-      addPolygons(data = selected_polygon, fillColor='purple', color= "#000000", weight = 1, group = input$KBA_net) %>%
-      addPolygons(data = selected_up, color = "blue",  fillColor = "blue", fillOpacity = 0.2, weight = 2, group = "Upstream") %>%
-      addLayersControl(position = "topright",
-                       baseGroups=c("Esri.WorldTopoMap", "Esri.WorldImagery" , "Blank Background"),
-                       overlayGroups = c(rv$overlayGroups(), "Potential KBAs/PAs/network", rv$legendcrit()), 
-                       options = layersControlOptions(collapsed = TRUE)
-      )
+      clearGroup("Upstream") %>%
+      addPolygons(data = selected_polygon, fillColor = 'purple', color = "#000000", weight = 1, group = input$KBA_net)
+
+    if (!is.null(up)) {
+      selected_up <- up %>% filter(network == input$KBA_net) %>% st_transform(4326)
+      map <- map %>% addPolygons(data = selected_up, color = "blue", fillColor = "blue",
+                              fillOpacity = 0.2, weight = 2, group = "Upstream")
+    }
+
+    map %>% addLayersControl(position = "topright",
+                             baseGroups = c("Esri.WorldTopoMap", "Esri.WorldImagery", "Blank Background"),
+                             overlayGroups = c(rv$overlayGroups(), "Potential KBAs/PAs/network", rv$legendcrit()),
+                             options = layersControlOptions(collapsed = TRUE))
     
     rv$reactive_labelVIEW(input$KBA_net)
     
@@ -248,7 +261,7 @@ viewServer <- function(input, output, session, rv){
     x$Values[x$Variables == "AWI (%)"] <- round(as.numeric(selected_polygon$AWI) * 100, 3)
     x$Values[x$Variables == "Upstream area km2"] <- as.integer(selected_polygon$up_km2)
     x$Values[x$Variables == "Upstream AWI (%)"] <- round(as.numeric(selected_polygon$up_AWI) * 100, 2)
-    if ("dci" %in% names(selected_polygon) || grepl("^net", input$repLayer)) {
+    if (!"dci" %in% names(selected_polygon) || grepl("^net", input$repLayer)) {
       x$Values[x$Variables == "DCI"] <- NA
     } else {
       x$Values[x$Variables == "DCI"] <- round(selected_polygon$dci, 3)
@@ -321,7 +334,9 @@ viewServer <- function(input, output, session, rv){
     }
     
     rv$filtered_rep(filtered_sf_rep)
-    
+    # Nothing passed the filters: disable the download so no empty layer is written
+    shinyjs::toggleState("downloadVIEW", condition = nrow(filtered_sf_rep) > 0)
+
     if(nrow(filtered_sf_rep)>0){
       showModal(modalDialog(
         title = "Processing",
@@ -389,7 +404,7 @@ viewServer <- function(input, output, session, rv){
       ))
       return()
     }
-    req(filtered_sf_rep)
+    req(nrow(filtered_sf_rep) > 0)   # never write an empty layer (button is also disabled)
     prefix <- sub("_up.*$", "", input$repLayer)
     
     outName <- paste0(prefix, "_up", as.character(input$slideUP_view), "_cmi", as.character(input$slideCMI_view),"_gpp", as.character(input$slideGPP_view),"_led", as.character(input$slideLED_view),

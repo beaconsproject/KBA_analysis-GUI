@@ -735,11 +735,13 @@ assessRepServer <- function(input, output, session, rv){
     
     if(input$assessKBAs== "Only PAs" || input$assessKBAs == "Both KBAs and PAs"){
       filtered_sf_rep <- filtered_sf_rep %>%
-        filter(str_starts(network, "KBA") | (str_starts(network, "PA") & area_km2 > input$slidePAs_view))
+        filter(str_starts(network, "KBA") | (str_starts(network, "PA") & area_km2 > input$slidePAs))
     }
-    
+
     rv$filtered_rep(filtered_sf_rep)
-    
+    # Nothing passed the filters: disable the download so no empty layer is written
+    shinyjs::toggleState("downloadKBA", condition = nrow(filtered_sf_rep) > 0)
+
     if(nrow(filtered_sf_rep)>0){
       showModal(modalDialog(
         title = "Processing",
@@ -873,7 +875,7 @@ assessRepServer <- function(input, output, session, rv){
       ))
       return()
     }
-    req(filtered_sf_rep)
+    req(nrow(filtered_sf_rep) > 0)   # never write an empty layer (button is also disabled)
     outName <- paste0(prefix, "_up", as.character(input$slideUP), "_cmi", as.character(input$slideCMI),"_gpp", as.character(input$slideGPP),"_led", as.character(input$slideLED),
                       "_lcc", as.character(input$slideLCC))
     
