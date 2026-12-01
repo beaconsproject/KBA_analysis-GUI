@@ -23,7 +23,7 @@ modalServer <- function(input, output, session, rv){
     if (input$tabs != "tabUpload" && !is.null(input$confirm_project) && input$tabs != "overview") {
       req(rv$layers_rv$catchments)
       
-      if(input$intactColname == "Please select"){
+      if(!isTruthy(input$intactColname) || input$intactColname == "Please select"){
         showModal(modalDialog(
           title = "Missing intactness column",
           "You must specify the column in your catchment layer that represents intactness. Please go back to the Set input parameters section",
@@ -33,7 +33,7 @@ modalServer <- function(input, output, session, rv){
         # Redirect user back to tabUpload
         updateTabItems(session = getDefaultReactiveDomain(), "tabs", "tabUpload")
       }
-    } 
+    }
   })
 }  
 
