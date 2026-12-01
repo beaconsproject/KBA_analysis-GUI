@@ -457,7 +457,6 @@ assessRepServer <- function(input, output, session, rv){
     leafletProxy("map") %>%
       clearGroup(rv$reactive_labelKBA()) %>%
       clearGroup(rv$reactive_labelNET()) %>%
-      addTiles() %>%
       addPolygons(data=refarea, color='#6b4b38', fill = F, weight=3, group="Reference area", options = leafletOptions(pane = "ground"))
 
     # Criteria rasters and legends (drawn only once per project)
