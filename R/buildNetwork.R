@@ -166,7 +166,7 @@ buildNetServer <- function(input, output, session, rv){
     }
     network_dir <- paste0("output/plot/", outName)
     rv$netDir(network_dir)
-    
+    browser()
     # Raise warning on `input$set_net`
     if (is.null(input$set_net) || as.integer(input$set_net) < 2) {
       if(!isTRUE(input$forcePAs)){
@@ -253,10 +253,8 @@ buildNetServer <- function(input, output, session, rv){
       if(attr(potential_kbas, "sf_column") != "geometry"){
         potential_kbas$geometry <- potential_kbas$geom
       }
-      
-      if(nrow(potential_kbas)>0){
-        
-        if(isTRUE(input$forcePAs)){
+
+      if(isTRUE(input$forcePAs)){
           rep_pas <- layers[grepl("^repPAs", layers)]
           pas_ls <- layers[grepl("^protected_areas", layers) & !grepl("protected_areas_upstream", layers)]
           pas_list <- c(rep_pas, pas_ls)
@@ -354,9 +352,6 @@ buildNetServer <- function(input, output, session, rv){
                    network = str_replace_all(network, "(__)+", "__"),
                    network = str_replace(network, "^__|__$", ""),
                    network = if_else(network =="", "PAs", paste0(network, "__PAs")))
-          
-          #upstream_network_sf <-upstream_network_sf %>% 
-          #  mutate(network = str_replace_all(network, agg_pa_name, "PAs"))                 
         }
         
         #rv$upstream_network_reactive(upstream_network_sf)
@@ -427,14 +422,8 @@ buildNetServer <- function(input, output, session, rv){
           ))
         }
         st_write(networks_sf, dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = outName, driver = "GPKG", append = TRUE)
-        rv$network_reactive(networks_sf)
-      }else{
-        showModal(modalDialog(
-          title = "No network fulffill criterai threshold.",
-          easyClose = TRUE,
-          footer = modalButton("OK"))
-        )
-      }
+        rv$network_reactive(networks_sf)      
+      
     }else{
       networks_sf <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = layer_to_check)
       rv$network_reactive(networks_sf)
