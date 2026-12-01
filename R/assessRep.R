@@ -271,91 +271,32 @@ assessRepServer <- function(input, output, session, rv){
     rv$plotDir(plot_dir)
 
     # New clipped rasters will be created: legends and map rasters must be redrawn
-    crit_files <- c("kba_cmi.tif", "kba_led.tif", "kba_gpp.tif", "kba_lcc.tif",
-                    if (!is.null(rv$layers_rv$criteria5)) paste0(rv$criteria5name(), ".tif"))
+    crit_files <- c("kba_cmi", "kba_led", "kba_gpp", "kba_lcc",
+                    if (!is.null(rv$layers_rv$criteria5)) rv$criteria5name())
+    crit_files <- c(paste0(crit_files, ".tif"), paste0(crit_files, "_4326.tif"))
     if (!all(file.exists(file.path(rv$outdir(), "output", crit_files)))) {
       reset_criteria(rv)
     }
 
-    #Prep criteria
-    if (!file.exists(file.path(rv$outdir(), "output/kba_cmi.tif"))) {
-      showModal(modalDialog(
-        title = "Processing representation analysis",
-        "Extracting representation criterion: CMI...",
-        footer = NULL
-      ))
-      r_crop <- crop(rv$layers_rv$cmi, vect(extent))
-      r_mask <- mask(r_crop, vect(extent))
-      cmi <- process_raster(r_mask, rv$refarea_reactive(), rv$outdir(), "kba_cmi", fact = 2, aggregation_fun = "mean")
-      kba_cmi <- cmi$original
-      cmi_4326 <- cmi$projected
-    }else{
-      kba_cmi <- rv$layers_rv$cmi
-      cmi_4326 <- rast(file.path(rv$outdir(), "output/kba_cmi_4326.tif"))
-    }
-    if (!file.exists(file.path(rv$outdir(), "output/kba_led.tif"))) {
-      showModal(modalDialog(
-        title = "Processing representation analysis",
-        "Extracting representation criterion: LED...",
-        footer = NULL
-      ))
-      r_crop <- crop(rv$layers_rv$led, vect(extent))
-      r_mask <- mask(r_crop, vect(extent))
-      led <- process_raster(r_mask, rv$refarea_reactive(), rv$outdir(), "kba_led", fact = 4, aggregation_fun = "mean")
-      kba_led <- led$original
-      led_4326 <- led$projected
-    } else{
-      kba_led <- rv$layers_rv$led
-      led_4326 <- rast(file.path(rv$outdir(), "output/kba_led_4326.tif"))
-    }
-    if (!file.exists(file.path(rv$outdir(), "output/kba_gpp.tif"))) {
-      showModal(modalDialog(
-        title = "Processing representation analysis",
-        "Extracting representation criterion: GPP...",
-        footer = NULL
-      ))
-      r_crop <- crop(rv$layers_rv$gpp, vect(extent))
-      r_mask <- mask(r_crop, vect(extent))
-      gpp <- process_raster(r_mask, rv$refarea_reactive(), rv$outdir(), "kba_gpp", fact = 4, aggregation_fun = "mean")
-      kba_gpp <- gpp$original
-      gpp_4326 <- gpp$projected
-    } else{
-      kba_gpp <- rv$layers_rv$gpp
-      gpp_4326 <- rast(file.path(rv$outdir(), "output/kba_gpp_4326.tif"))
-    }
-    if (!file.exists(file.path(rv$outdir(), "output/kba_lcc.tif"))) {
-      showModal(modalDialog(
-        title = "Processing representation analysis",
-        "Extracting representation criterion: LCC...",
-        footer = NULL
-      ))
-      r_crop <- crop(rv$layers_rv$lcc, vect(extent))
-      r_mask <- mask(r_crop, vect(extent))
-      
-      unlink(file.path(rv$outdir(), "output/kba_lcc_classes.csv"))  # new kba_lcc.tif: cached classes are outdated
-      lcc <- process_raster(r_mask, rv$refarea_reactive(), rv$outdir(), "kba_lcc", fact = 40, aggregation_fun = "modal", ignored = c(15, 17))
-      kba_lcc <- lcc$original
-      lcc_4326 <- lcc$projected
-    }else{
-      kba_lcc <- rv$layers_rv$lcc
-      lcc_4326 <- rast(file.path(rv$outdir(), "output/kba_lcc_4326.tif"))
-    }
-    
-    if(!is.null(rv$layers_rv$criteria5)){
-      if (!file.exists(file.path(rv$outdir(), "output", paste0(rv$criteria5name(), ".tif")))) {
-        r_crop <- crop(rv$layers_rv$criteria5, vect(extent))
-        r_mask <- mask(r_crop, vect(extent))
-        
-        crit5 <- process_raster(r_mask, rv$refarea_reactive(), rv$outdir(), rv$criteria5name(), fact = 4, aggregation_fun = "mean")
-        kba_criteria5 <- crit5$original
-        crit5_4326 <- crit5$projected
-      }else{
-        kba_criteria5 <- rast(file.path(rv$outdir(), "output", paste0(rv$criteria5name(), ".tif")))
-        crit5_4326 <- rast(file.path(rv$outdir(), "output", paste0(rv$criteria5name(), "_4326.tif")))
-      }
-    }else{
-      kba_criteria5 <- NULL
-      crit5_4326 <- NULL
+    # Prep criteria: clipped rasters in output/ (created on the first run, reused afterwards)
+    showModal(modalDialog(
+      title = "Processing representation analysis",
+      "Preparing criteria rasters...",
+      footer = NULL
+    ))
+    cmi <- prep_criterion(rv, rv$layers_rv$cmi, "kba_cmi", fact = 2,  fun = "mean",  clip_extent = extent)
+    led <- prep_criterion(rv, rv$layers_rv$led, "kba_led", fact = 4,  fun = "mean",  clip_extent = extent)
+    gpp <- prep_criterion(rv, rv$layers_rv$gpp, "kba_gpp", fact = 4,  fun = "mean",  clip_extent = extent)
+    lcc <- prep_criterion(rv, rv$layers_rv$lcc, "kba_lcc", fact = 40, fun = "modal", ignored = c(15, 17), clip_extent = extent)
+    kba_cmi <- cmi$original; cmi_4326 <- cmi$projected
+    kba_led <- led$original; led_4326 <- led$projected
+    kba_gpp <- gpp$original; gpp_4326 <- gpp$projected
+    kba_lcc <- lcc$original; lcc_4326 <- lcc$projected
+
+    kba_criteria5 <- crit5_4326 <- NULL
+    if (!is.null(rv$layers_rv$criteria5)) {
+      crit5 <- prep_criterion(rv, rv$layers_rv$criteria5, rv$criteria5name(), fact = 4, fun = "mean", clip_extent = extent)
+      kba_criteria5 <- crit5$original; crit5_4326 <- crit5$projected
     }
 
     # LCC classes found in the analysis raster (used by dissimilarity metrics)
@@ -415,6 +356,7 @@ assessRepServer <- function(input, output, session, rv){
             easyClose = FALSE,
             footer = modalButton("OK")
           ))
+          return() 
         }
  
         kba_sf <- kba_sf %>%
@@ -480,6 +422,7 @@ assessRepServer <- function(input, output, session, rv){
             easyClose = FALSE,
             footer = modalButton("OK")
           ))
+          return() 
         } 
         st_write(pas_sf, dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "repPAs", driver = "GPKG", append = FALSE)
         rv$pas_sf_reactive(pas_sf)

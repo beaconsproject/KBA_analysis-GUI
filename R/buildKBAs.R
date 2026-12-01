@@ -242,8 +242,11 @@ buildKBAServer <- function(input, output, session, rv){
         easyClose = TRUE,
         footer = modalButton("OK")
       ))
-      return(NULL)
+      FALSE
     })
+    
+    # Builder failed: stop here and keep its error pop-up on screen
+    if (isFALSE(builder_tab)) return()
     
     # Fix PB to KBA
     if(is.null(builder_tab)){
