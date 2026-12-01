@@ -573,9 +573,9 @@ buildNetServer <- function(input, output, session, rv){
     selected_network <- potential_net[potential_net$network == input$network, ]
     
     x$Values[x$Variables == "Area km2"] <- as.numeric(st_area(selected_network))/1000000
-    x$Values[x$Variables == "AWI (%)"] <- as.numeric(selected_network$AWI) * 100
+    x$Values[x$Variables == "AWI (%)"] <- round(as.numeric(selected_network$AWI) * 100, 3)
     x$Values[x$Variables == "Upstream area km2"] <- selected_network$up_km2
-    x$Values[x$Variables == "Upstream AWI (%)"] <- as.numeric(selected_network$up_AWI) * 100
+    x$Values[x$Variables == "Upstream AWI (%)"] <- round(as.numeric(selected_network$up_AWI) * 100, 3)
     #(ON HOLD)x$Values[x$Variables == "DCI"] <- round(selected_network$dci, 3)
     x$Values[x$Variables == "DCI"] <- NA
     x$Values[x$Variables == "CMI"] <- selected_network$cmi
