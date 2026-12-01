@@ -848,8 +848,8 @@ assessRepServer <- function(input, output, session, rv){
     for (subfolder in subfolders) {
       for (network in network_names) {
         # Define source and destination file paths
-        source_file <- file.path(source_parent_dir, subfolder, paste0(network, ".PNG"))
-        destination_file <- file.path(destination_parent_dir, subfolder, paste0(network, ".PNG"))
+        source_file <- file.path(source_parent_dir, subfolder, paste0(network, ".png"))
+        destination_file <- file.path(destination_parent_dir, subfolder, paste0(network, ".png"))
         
         # Check if the source file exists before copying
         if (file.exists(source_file)) {
