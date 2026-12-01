@@ -735,7 +735,7 @@ assessRepServer <- function(input, output, session, rv){
     
     if(input$assessKBAs== "Only PAs" || input$assessKBAs == "Both KBAs and PAs"){
       filtered_sf_rep <- filtered_sf_rep %>%
-        filter(str_starts(network, "KBA") | (str_starts(network, "PA") & area_km2 > input$slidePAs))
+        filter(str_starts(network, "KBA") | (str_starts(network, "PA") & area_km2 > input$slidePAs_view))
     }
     
     rv$filtered_rep(filtered_sf_rep)
