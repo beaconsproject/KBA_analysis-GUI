@@ -106,6 +106,15 @@ gpkg_layers <- function(outdir) {
   sf::st_layers(path)$name
 }
 
+# read_upstream: read an upstream layer (e.g. "upstream_KBAs", "protected_areas_upstream") from the
+# project GeoPackage, keeping only the network column. Returns NULL if the layer doesn't exist
+# (no polygon had an upstream area, so the layer was never written).
+read_upstream <- function(outdir, layer) {
+  if (!layer %in% gpkg_layers(outdir)) return(NULL)
+  sf::st_read(gpkg_path(outdir), layer = layer, quiet = TRUE) %>%
+    dplyr::select(network)
+}
+
 # Function to check if all required shapefile components exist
 check_shp <- function(shapefile_path) {
   folder_path <- dirname(shapefile_path)

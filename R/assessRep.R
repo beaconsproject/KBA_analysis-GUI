@@ -371,8 +371,7 @@ assessRepServer <- function(input, output, session, rv){
     
     if(input$assessKBAs == "Only KBAs" || input$assessKBAs == "Both KBAs and PAs"){  
       set_grid <- sub("^KBAs_reduced([^_]+)$", "\\1", input$KBAlayer) 
-      kba_up <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "upstream_KBAs") %>%
-        dplyr::select(network)
+      kba_up <- read_upstream(rv$outdir(), "upstream_KBAs")   # NULL if no KBA has an upstream area
       if(!(paste0("repKBAs_reduced", set_grid) %in% layers)) {
         kba_sf <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = input$KBAlayer)
         
@@ -429,7 +428,6 @@ assessRepServer <- function(input, output, session, rv){
         }
         
         rv$kba_sf_reactive(kba_sf)
-        kba_up <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "upstream_KBAs")
       }
       updated_grp <- c(rv$overlayGroups(), "Potential KBAs")
       rv$overlayGroup(updated_grp)
@@ -438,8 +436,7 @@ assessRepServer <- function(input, output, session, rv){
     if(input$assessKBAs == "Only PAs" || input$assessKBAs == "Both KBAs and PAs"){
       
       pas_sf <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas")
-      pas_up <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas_upstream") %>%
-        dplyr::select(network)
+      pas_up <- read_upstream(rv$outdir(), "protected_areas_upstream")   # NULL if no PA has an upstream area
       ###
       if (!("repPAs" %in% layers)) {
         
@@ -492,7 +489,6 @@ assessRepServer <- function(input, output, session, rv){
         if(attr(pas_sf, "sf_column") != "geometry"){
           pas_sf$geometry <- pas_sf$geom
         }
-        pas_up <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas_upstream")
         rv$pas_upstream_reactive(pas_up)
       }
     }
@@ -560,11 +556,8 @@ assessRepServer <- function(input, output, session, rv){
       )
     }
     if(input$assessKBAs == "Both KBAs and PAs"){
-      kba_up <- kba_up %>%
-        dplyr::select(network)
-      pas_up <- pas_up %>%
-        dplyr::select(network)
-      kbapas_up <- rbind(kba_up, pas_up)
+      # Either can be NULL (no upstream): bind only the ones present (NULL if neither)
+      kbapas_up <- do.call(rbind, Filter(Negate(is.null), list(kba_up, pas_up)))
       rv$upstream_reactive(kbapas_up)
       pas_sf <- pas_sf %>%
         dplyr::select(-any_of(c("NAME", "intact_km2")))

@@ -687,7 +687,6 @@ setParamsServer <- function(input, output, session, rv){
       if("protected_areas" %in% layers){
         pas <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas")
         rv$layers_rv$pas_sf <- pas
-        pas_up <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas_upstream")
         switch_dci <- FALSE
       }
     }
@@ -752,13 +751,26 @@ setParamsServer <- function(input, output, session, rv){
         }, pa_id = pas$network, upstream_list = upstream_catchments_list, SIMPLIFY = FALSE)
         
         pas_up <- do.call(rbind, results_list)
-        
-        # Export  and update reactive value 
-        st_write(pas_up, dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas_upstream", driver = "GPKG", append = FALSE)
-        
-        pas_up_att <- pas_up %>% st_drop_geometry()
+        gpkg <- file.path(rv$outdir(), "output/KBA_analysis.gpkg")
+
+        if (!is.null(pas_up)) {
+          # Export and add upstream attributes to the PAs
+          st_write(pas_up, dsn = gpkg, layer = "protected_areas_upstream", driver = "GPKG", append = FALSE)
+          pas_up_att <- pas_up %>% st_drop_geometry()
+          pas <- pas %>%
+            left_join(pas_up_att[, c("network", "up_km2", "up_AWI")], by = "network")
+        } else {
+          # No PA has an upstream area: no upstream layer (remove one left from an earlier upload)
+          if ("protected_areas_upstream" %in% gpkg_layers(rv$outdir())) {
+            sf::st_delete(gpkg, layer = "protected_areas_upstream", quiet = TRUE)
+          }
+          pas$up_km2 <- NA_real_
+          pas$up_AWI <- NA_real_
+        }
+        # PAs without upstream (some or all): 0, as for networks
         pas <- pas %>%
-          left_join(pas_up_att[,c("network","up_km2", "up_AWI")], by = "network")
+          mutate(up_km2 = dplyr::coalesce(as.numeric(up_km2), 0),
+                 up_AWI = dplyr::coalesce(as.numeric(up_AWI), 0))
       }
       st_write(pas, dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = "protected_areas", driver = "GPKG", append = FALSE) 
     }
