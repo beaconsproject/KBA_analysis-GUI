@@ -267,17 +267,20 @@ read_shp_from_csv <- function(csv_file, layer_name) {
 }
 
 # read_shp_from_upload: read a shapefile from fileInput
-read_shp_from_upload <- function(upload_input) {
+# layer_name: shown in the error pop-ups so the user knows which upload is wrong
+read_shp_from_upload <- function(upload_input, layer_name = NULL) {
   req(upload_input)
   required_extensions <- c("shp", "shx", "dbf", "prj")
   infile <- upload_input
-  file_extensions <- tools::file_ext(infile$name)
-  if (all(required_extensions %in% file_extensions)) {
+  file_extensions <- tolower(tools::file_ext(infile$name))
+  layer_txt <- if (is.null(layer_name)) "the shapefile" else paste0("the ", layer_name, " layer")
+  missing_ext <- setdiff(required_extensions, file_extensions)
+  if (length(missing_ext) == 0) {
     dir <- unique(dirname(infile$datapath))
     outfiles <- file.path(dir, infile$name)
-    name <- tools::file_path_sans_ext(infile$name[1])
     purrr::walk2(infile$datapath, outfiles, ~file.rename(.x, .y))
-    shp_path <- file.path(dir, paste0(name, ".shp"))
+    shp_path <- outfiles[file_extensions == "shp"][1]
+    name <- tools::file_path_sans_ext(basename(shp_path))
     if (file.exists(shp_path)) {
       shp <- sf::st_read(shp_path) %>%
         dplyr::select(-any_of(c("fid", "FID"))) %>%
@@ -286,7 +289,8 @@ read_shp_from_upload <- function(upload_input) {
       return(shp)
     } else {
       showModal(modalDialog(
-        title = "Shapefile (.shp) is missing.",
+        title = paste0("Shapefile (.shp) is missing for ", layer_txt),
+        "The files uploaded together must share the same name (e.g. catchments.shp, catchments.shx, ...).",
         easyClose = TRUE,
         footer = modalButton("OK")
       ))
@@ -294,8 +298,9 @@ read_shp_from_upload <- function(upload_input) {
     }
   } else {
     showModal(modalDialog(
-      title = "Extension file is missing",
-      "Please upload all necessary files for the shapefile (.shp, .shx, .dbf and .prj).",
+      title = paste0("Extension file is missing for ", layer_txt),
+      paste0("Missing: ", paste0(".", missing_ext, collapse = ", "),
+             ". Please upload all necessary files for ", layer_txt, " (.shp, .shx, .dbf and .prj)."),
       easyClose = TRUE,
       footer = modalButton("OK")
     ))
