@@ -342,7 +342,6 @@ assessRepServer <- function(input, output, session, rv){
         )
         
         if (inherits(calculation_error, "error")) {
-          error_occurred <- TRUE
           showModal(modalDialog(
             title = "Error calculating dissimilarity",
             paste( "Possible issues may involve partially overlapping objects or a reserve", "being too small relative to the raster resolution. Code error:",
@@ -383,7 +382,6 @@ assessRepServer <- function(input, output, session, rv){
         if(attr(pas_sf, "sf_column") != "geometry"){
           pas_sf$geometry <- pas_sf$geom
         }
-        error_occurred <- FALSE
         calculation_error <- shiny::withProgress(
           message = "Calculating dissimilarity metrics on PAs",
           detail = "Preparing calculation...",
@@ -408,7 +406,6 @@ assessRepServer <- function(input, output, session, rv){
         )
         
         if (inherits(calculation_error, "error")) {
-          error_occurred <- TRUE
           showModal(modalDialog(
             title = "Error calculating dissimilarity",
             paste( "Possible issues may involve partially overlapping objects or a reserve", "being too small relative to the raster resolution. Code error:",

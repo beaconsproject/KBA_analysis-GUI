@@ -158,7 +158,7 @@ buildNetServer <- function(input, output, session, rv){
     }
     network_dir <- paste0("output/plot/", outName)
     rv$netDir(network_dir)
-    browser()
+    
     # Raise warning on `input$set_net`
     if (is.null(input$set_net) || as.integer(input$set_net) < 2) {
       if(!isTRUE(input$forcePAs)){
@@ -351,7 +351,6 @@ buildNetServer <- function(input, output, session, rv){
         #networks_sf$dci <- calc_dci(conservation_areas_sf = networks_sf, stream_sf = streams())
         
         # calculate dissimilarity metric 
-        error_occurred <- FALSE
         calculation_error <- shiny::withProgress(
           message = "Calculating dissimilarity metrics",
           detail = "Preparing calculation...",
@@ -376,7 +375,6 @@ buildNetServer <- function(input, output, session, rv){
         )
         
         if (inherits(calculation_error, "error")) {
-          error_occurred <- TRUE
           showModal(modalDialog(
             title = "Error calculating dissimilarity",
             paste( "Possible issues may involve partially overlapping objects or a reserve", "being too small relative to the raster resolution. Code error:",
@@ -393,8 +391,7 @@ buildNetServer <- function(input, output, session, rv){
     }else{
       networks_sf <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = layer_to_check)
       rv$network_reactive(networks_sf)
-      upstream_networks_sf <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = paste0("upstream_", outName))
-      rv$upstream_network_reactive(upstream_networks_sf)
+      rv$upstream_network_reactive(read_upstream(rv$outdir(), paste0("upstream_", outName)))
     }
     
     # Extract unique KBA values for selectInput
@@ -436,11 +433,7 @@ buildNetServer <- function(input, output, session, rv){
                                TRUE ~ Count)  # Keep existing values for other rows
       )
     rv$outfreqnet(x)
-    
-    output$outkbafreq <- renderTable({
-      rv$outfreqkba()
-    })
-    
+       
     # Update max upstream slider
     max_value <- as.integer(max(networks_sf$up_km2, na.rm = TRUE)) + 1
     updateSliderInput(
