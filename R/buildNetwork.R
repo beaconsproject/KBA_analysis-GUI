@@ -8,8 +8,10 @@ buildNetServer <- function(input, output, session, rv){
     pas_ls <- layers[grepl("^protected_areas", layers) & !grepl("protected_areas_upstream", layers)]
     net_list <- c(rep_kba, pas_ls)
     if (length(rep_kba) > 0) { 
-      updatePickerInput(session = getDefaultReactiveDomain(), "KBArep", choices = net_list, selected = net_list[1])
-      kba_sf <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = net_list[1])
+      # Keep the layer already selected (in Assess representation or here) if it is still available
+      current <- isolate(rv$mapped_kba_layer())
+      selected <- if (isTRUE(current %in% net_list)) current else net_list[1]
+      updatePickerInput(session = getDefaultReactiveDomain(), "KBArep", choices = net_list, selected = selected)
     } else{
       showModal(modalDialog(
         title = "Layers missing", "You need to create KBAs using Builder or upload Protected areas prior to build a network.",
@@ -188,11 +190,15 @@ buildNetServer <- function(input, output, session, rv){
       reset_criteria(rv)
     }
 
+    extent <- st_union(rv$refarea_reactive(), rv$layers_rv$planreg) %>%
+      st_as_sf() %>%
+      st_make_valid()
+
     # Prep criteria: clipped rasters in output/ (created on the first run, reused afterwards)
-    cmi <- prep_criterion(rv, rv$layers_rv$cmi, "kba_cmi", fact = 2,  fun = "mean")
-    led <- prep_criterion(rv, rv$layers_rv$led, "kba_led", fact = 4,  fun = "mean")
-    gpp <- prep_criterion(rv, rv$layers_rv$gpp, "kba_gpp", fact = 4,  fun = "mean")
-    lcc <- prep_criterion(rv, rv$layers_rv$lcc, "kba_lcc", fact = 40, fun = "modal", ignored = c(15, 17))
+    cmi <- prep_criterion(rv, rv$layers_rv$cmi, "kba_cmi", fact = 2,  fun = "mean",  clip_extent = extent)
+    led <- prep_criterion(rv, rv$layers_rv$led, "kba_led", fact = 4,  fun = "mean",  clip_extent = extent)
+    gpp <- prep_criterion(rv, rv$layers_rv$gpp, "kba_gpp", fact = 4,  fun = "mean",  clip_extent = extent)
+    lcc <- prep_criterion(rv, rv$layers_rv$lcc, "kba_lcc", fact = 40, fun = "modal", ignored = c(15, 17),  clip_extent = extent)
     kba_cmi <- cmi$original; cmi_4326 <- cmi$projected
     kba_led <- led$original; led_4326 <- led$projected
     kba_gpp <- gpp$original; gpp_4326 <- gpp$projected
@@ -200,7 +206,7 @@ buildNetServer <- function(input, output, session, rv){
 
     kba_criteria5 <- crit5_4326 <- NULL
     if (!is.null(rv$layers_rv$criteria5)) {
-      crit5 <- prep_criterion(rv, rv$layers_rv$criteria5, rv$criteria5name(), fact = 4, fun = "mean")
+      crit5 <- prep_criterion(rv, rv$layers_rv$criteria5, rv$criteria5name(), fact = 4, fun = "mean",  clip_extent = extent)
       kba_criteria5 <- crit5$original; crit5_4326 <- crit5$projected
     }
 
@@ -593,33 +599,7 @@ buildNetServer <- function(input, output, session, rv){
       formatted_x
     }, digits = 0)  # digits is ignored since we manually formatted the values
     
-    #############################
-    # Render Rep Analysis PLOT per NET
-    # Define a route to serve images from the external directory
-    shiny::addResourcePath("imageNET", file.path(rv$outdir(), rv$netDir()))
-    
-    output$images <- renderUI({
-      image_box <- function(title, src, id) {
-        tags$div(id = id, class = "image-box",
-                 tags$div(class = "image-box-header", tags$span(title),
-                          tags$button(type = "button", class = "image-expand-btn", onclick = paste0("toggleImageBox('", id, "')"), title = "Expand image", 
-                                      tags$i(class = "fa fa-expand"))),
-                 tags$div(class = "image-container", tags$img(src = src, class = "kba-image"))
-        )
-      }
-      
-      boxes <- list(image_box("CMI", paste0("imageNET/cmi/", input$network, ".png"), "cmi_box"),
-                    image_box("GPP", paste0("imageNET/gpp/", input$network, ".png"), "gpp_box"),
-                    image_box("LED", paste0("imageNET/led/", input$network, ".png"), "led_box"),
-                    image_box("LCC", paste0("imageNET/lcc/", input$network, ".png"), "lcc_box")
-      )
-      
-      if (!is.null(rv$layers_rv$criteria5)) {
-        boxes[[5]] <- image_box(rv$criteria5name(), paste0("imageNET/", rv$criteria5name(), "/", input$network, ".png"), "criteria5_box")
-      }
-      
-      tags$div(class = "image-box-container", boxes)
-    })
+    # The plots of the selected network are drawn by output$images in server.R
   })
   
   ################################################################################################

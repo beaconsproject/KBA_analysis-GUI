@@ -177,6 +177,7 @@ setParamsServer <- function(input, output, session, rv){
       project_is_new(FALSE)
     
       layers <-NULL
+      rv$mapped_kba_layer("KBAs_reducedFALSE")  # opened project: the Builder output is the KBA layer shown first
       if(file.exists(file.path(rv$outdir(), "output/KBA_analysis.gpkg"))){
         layers_info <- st_layers(file.path(rv$outdir(), "output/KBA_analysis.gpkg"))
         layers <- layers_info$name

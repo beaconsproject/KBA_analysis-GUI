@@ -87,20 +87,17 @@ assessRepServer <- function(input, output, session, rv){
     
     layers  <- gpkg_layers(rv$outdir())
     reduced_kba <- layers[grepl("^KBAs_reduced", layers)]
-    if (length(reduced_kba) > 0) { 
-      if(paste0("KBAs_reduced", input$set_grid) %in% reduced_kba){
-        updateSelectInput(session = getDefaultReactiveDomain(), "KBAlayer", choices = reduced_kba, selected = isolate(paste0("KBAs_reduced", input$set_grid)))
-        kba_sf <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = paste0("KBAs_reduced", input$set_grid))
-        x <- x %>% 
-          mutate(Count = case_when(Variables == "KBAs" ~  nrow(kba_sf),
-                                   TRUE ~ Count))
-      }else{
-        updateSelectInput(session = getDefaultReactiveDomain(), "KBAlayer", choices = reduced_kba, selected = isolate(reduced_kba[1]))
-        kba_sf <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = reduced_kba[1])
-        x <- x %>% 
-          mutate(Count = case_when(Variables == "KBAs" ~  nrow(kba_sf),
-                                   TRUE ~ Count))
-      }
+    if (length(reduced_kba) > 0) {
+      # Keep the KBA layer last shown on the map (Reduce KBAs, here or the network tab) if it is a KBA layer,
+      # else the layer of the Reduce KBAs grid, else the first one
+      current <- isolate(rv$mapped_kba_layer())
+      grid_layer <- isolate(paste0("KBAs_reduced", input$set_grid))
+      selected <- if (isTRUE(current %in% reduced_kba)) current else if (grid_layer %in% reduced_kba) grid_layer else reduced_kba[1]
+      updateSelectInput(session = getDefaultReactiveDomain(), "KBAlayer", choices = reduced_kba, selected = selected)
+      kba_sf <- st_read(dsn = file.path(rv$outdir(), "output/KBA_analysis.gpkg"), layer = selected)
+      x <- x %>%
+        mutate(Count = case_when(Variables == "KBAs" ~  nrow(kba_sf),
+                                 TRUE ~ Count))
       rv$kba_init_label("Potential KBAs")
     }
     
@@ -247,7 +244,7 @@ assessRepServer <- function(input, output, session, rv){
       "Please wait...",
       footer = NULL
     ))
-    
+    browser()
     extent <- st_union(rv$refarea_reactive(), rv$layers_rv$planreg) %>%     
       st_as_sf() %>%
       st_make_valid()                
@@ -622,34 +619,7 @@ assessRepServer <- function(input, output, session, rv){
       formatted_x
     }, digits = 0)  # digits is ignored since we manually formatted the values
     
-    ####################################################################################################
-    # Render Rep Analysis PLOT per KBA
-    ####################################################################################################
-    # Define a route to serve images from the external directory
-    shiny::addResourcePath("image", rv$plotDir())
-    
-    output$images <- renderUI({
-      image_box <- function(title, src, id) {
-        tags$div(id = id, class = "image-box",
-          tags$div(class = "image-box-header", tags$span(title),
-            tags$button(type = "button", class = "image-expand-btn", onclick = paste0("toggleImageBox('", id, "')"), title = "Expand image", 
-                        tags$i(class = "fa fa-expand"))),
-          tags$div(class = "image-container", tags$img(src = src, class = "kba-image"))
-        )
-      }
-      
-      boxes <- list(image_box("CMI", paste0("image/cmi/", input$KBA, ".png"), "cmi_box"),
-                    image_box("GPP", paste0("image/gpp/", input$KBA, ".png"), "gpp_box"),
-                    image_box("LED", paste0("image/led/", input$KBA, ".png"), "led_box"),
-                    image_box("LCC", paste0("image/lcc/", input$KBA, ".png"), "lcc_box")
-                   )
-      
-      if (!is.null(rv$layers_rv$criteria5)) {
-        boxes[[5]] <- image_box(rv$criteria5name(), paste0("image/", rv$criteria5name(), "/", input$KBA, ".png"), "criteria5_box")
-      }
-      
-      tags$div(class = "image-box-container", boxes)
-    })
+    # The plots of the selected KBA/PA are drawn by output$images in server.R
   })
   
   ################################################################################################
